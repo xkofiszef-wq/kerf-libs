@@ -1,11 +1,13 @@
 name: Release
 
-# Push a tag like v1.0.0 (library version only). This builds all Minecraft versions and creates one GitHub release
-# with a jar per version (kerf-libs-1.0.0+<mc>.jar) and changelog/1.0.0.md as the notes.
+# Push a tag like v1.0.0 (library version only), or run it by hand from the Actions tab (it then releases mod_version
+# from gradle.properties and creates the tag). It builds all Minecraft versions and creates one GitHub release with
+# a jar per version (kerf-libs-1.0.0+<mc>.jar) and changelog/1.0.0.md as the notes.
 on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -19,8 +21,8 @@ jobs:
 
       - name: Check version and notes
         run: |
-          version="${GITHUB_REF_NAME#v}"
           mod_version=$(sed -n 's/^mod_version *= *//p' gradle.properties | tr -d '\r')
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version="${GITHUB_REF_NAME#v}"; else version="$mod_version"; fi
           if [ "$version" != "$mod_version" ]; then
             echo "::error::Tag $GITHUB_REF_NAME does not match mod_version $mod_version in gradle.properties"; exit 1
           fi
