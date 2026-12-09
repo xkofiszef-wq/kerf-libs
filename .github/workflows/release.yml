@@ -1,0 +1,60 @@
+name: Release
+
+# Push a tag like v1.0.0 (library version only). This builds all Minecraft versions and creates one GitHub release
+# with a jar per version (kerf-libs-1.0.0+<mc>.jar) and changelog/1.0.0.md as the notes.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and release all Minecraft versions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check version and notes
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          mod_version=$(sed -n 's/^mod_version *= *//p' gradle.properties | tr -d '\r')
+          if [ "$version" != "$mod_version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match mod_version $mod_version in gradle.properties"; exit 1
+          fi
+          if [ ! -s "changelog/$version.md" ]; then
+            echo "::error::Missing changelog/$version.md (the release notes)"; exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            21
+            25
+          cache: gradle
+
+      - name: Build
+        run: |
+          chmod +x gradlew
+          ./gradlew build --no-daemon
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          jars=()
+          for dir in versions/*/; do
+            mc=$(basename "$dir")
+            jar="versions/$mc/build/libs/kerf-libs-$VERSION+$mc.jar"
+            [ -f "$jar" ] || { echo "::error::Missing $jar"; exit 1; }
+            jars+=("$jar")
+          done
+          gh release create "v$VERSION" "${jars[@]}" \
+            --target "$GITHUB_SHA" \
+            --title "Kerf Libs $VERSION" \
+            --notes-file "changelog/$VERSION.md" \
+            --latest

@@ -1,0 +1,15 @@
+{
+    "schemaVersion": 1,
+    "id": "kerf_libs_test",
+    "version": "1.0.0",
+    "name": "Kerf Libs Tests",
+    "environment": "client",
+    "entrypoints": {
+        "fabric-client-gametest": [
+            "pl.kerf.libs.test.KerfLibsClientTest"
+        ]
+    },
+    "depends": {
+        "kerf_libs": "*"
+    }
+}

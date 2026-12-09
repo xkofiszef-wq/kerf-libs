@@ -1,0 +1,47 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build and gametest ${{ matrix.mc }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        mc: ['1.21.11', '26.1.2', '26.2', '26.3', '26.4']
+    steps:
+      - uses: actions/checkout@v4
+
+      # 1.21.11 builds with Java 21, 26.x with Java 25 (Gradle finds both installs on its own).
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            21
+            25
+          cache: gradle
+
+      # The client gametest opens a real game window: xvfb gives it a screen, mesa gives it OpenGL and Vulkan.
+      - name: System packages
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq xvfb mesa-vulkan-drivers libvulkan1 libgl1-mesa-dri
+
+      - name: Build and client gametest
+        run: |
+          chmod +x gradlew
+          xvfb-run -a -s "-screen 0 1920x1080x24" ./gradlew ":${{ matrix.mc }}:build" ":${{ matrix.mc }}:runClientGameTest" --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kerf-libs-${{ matrix.mc }}
+          path: |
+            versions/${{ matrix.mc }}/build/libs/kerf-libs-*.jar
+            versions/${{ matrix.mc }}/build/run/clientGameTest/screenshots/
+          if-no-files-found: warn
+

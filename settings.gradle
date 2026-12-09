@@ -1,0 +1,27 @@
+pluginManagement {
+    repositories {
+        maven {
+            name = 'Fabric'
+            url = 'https://maven.fabricmc.net/'
+        }
+        gradlePluginPortal()
+    }
+}
+
+plugins {
+    id 'dev.kikugie.stonecutter' version '0.10'
+}
+
+// Jeden kod źródłowy (src/) dla wszystkich wersji Minecrafta. Różnice są w komentarzach //? if w kodzie,
+// a ustawienia każdej wersji w versions/<wersja>/gradle.properties.
+stonecutter {
+    centralScript = 'build.gradle'
+    kotlinController = false
+
+    create(rootProject) {
+        versions('1.21.11', '26.1.2', '26.2', '26.3', '26.4')
+        vcsVersion = '1.21.11'
+    }
+}
+
+rootProject.name = 'kerf_libs'

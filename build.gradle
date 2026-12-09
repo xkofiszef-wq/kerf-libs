@@ -1,0 +1,82 @@
+// Wspólny skrypt dla każdej wersji Minecrafta (Stonecutter uruchamia go w versions/<wersja>/).
+// 1.21.11 ma zaszyfrowane nazwy, więc Loom przemapowuje je na nazwy Mojanga; 26.x ich nie ma i nie potrzebuje.
+def obfuscated = stonecutter.current.parsed.matches('<26')
+apply plugin: obfuscated ? 'net.fabricmc.fabric-loom-remap' : 'net.fabricmc.fabric-loom'
+
+def mc = project.minecraft_version
+def javaVersion = project.java_version as int
+
+// Nazwa jara: kerf-libs-<wersja>+<wersja Minecrafta>, np. kerf-libs-1.0.0+1.21.11.jar.
+version = "${project.mod_version}+${mc}"
+group = project.maven_group
+
+base {
+    archivesName = project.archives_base_name
+}
+
+// Nazwy zmienione w 26.x, które występują w kodzie tak często, że zamiast //? if są podmieniane w całym src/.
+stonecutter {
+    replacements.regex(stonecutter.current.parsed.matches('>=26')) {
+        replace(/\bGuiGraphics\b/, 'GuiGraphicsExtractor')
+        reverse(/\bGuiGraphicsExtractor\b/, 'GuiGraphics')
+    }
+    replacements.regex(stonecutter.current.parsed.matches('>=26')) {
+        replace(/\bcontext\.drawString\(/, 'context.text(')
+        reverse(/\bcontext\.text\(/, 'context.drawString(')
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${mc}"
+    if (obfuscated) {
+        mappings loom.officialMojangMappings()
+        modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+        // Kod biblioteki nie używa Fabric API (fabric.mod.json go nie wymaga); potrzebują go gametesty.
+        modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    } else {
+        implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+        implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    }
+}
+
+processResources {
+    def props = [version: project.version, minecraft: project.minecraft_dependency, java: javaVersion]
+    inputs.properties props
+
+    filesMatching('fabric.mod.json') {
+        expand props
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = javaVersion
+}
+
+java {
+    withSourcesJar()
+    toolchain.languageVersion = JavaLanguageVersion.of(javaVersion)
+}
+
+jar {
+    from(rootProject.file('LICENSE')) {
+        rename { "${it}_${project.base.archivesName.get()}" }
+    }
+}
+
+// Testy klienta (Fabric client gametest): sprawdzają układ, animacje i rysują ekran demo z każdym tłem i kontrolką.
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = 'kerf_libs_test'
+        enableGameTests = false
+        enableClientGameTests = true
+        eula = true
+    }
+}
+
+// 26.4 domyślnie startuje na Vulkanie, a w teście kończy się to VK_ERROR_DEVICE_LOST, więc gra testowa dostaje OpenGL.
+if (stonecutter.current.parsed.matches('>=26.4')) {
+    tasks.named('runClientGameTest') {
+        args '--graphicsBackend', 'opengl'
+    }
+}
