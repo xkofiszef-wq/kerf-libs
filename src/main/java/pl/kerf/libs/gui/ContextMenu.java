@@ -19,8 +19,8 @@ public final class ContextMenu {
 		}
 	}
 
-	public static final int ROW_H = 14;
-	private static final int PAD = 3;
+	public static final int ROW_H = 12;
+	private static final int PAD = 2;
 	private final List<Entry> entries;
 	private final int x;
 	private final int y;
@@ -43,7 +43,7 @@ public final class ContextMenu {
 			widest = Math.max(widest, font.width(KerfLibs.t(entry.label())));
 		}
 
-		int w = widest + 16;
+		int w = widest + 12;
 		int h = entries.size() * ROW_H + 2 * PAD;
 		int x = mouseX + w > screenW ? Math.max(0, mouseX - w) : mouseX;
 		int y = mouseY + h > screenH ? Math.max(0, mouseY - h) : mouseY;
@@ -89,7 +89,7 @@ public final class ContextMenu {
 			context.pose().translate(-this.x, -this.y);
 		}
 
-		Surface.shadow(5, 3).and(Surface.round(5, Theme.POPUP)).and(Surface.outline(Theme.BORDER_STRONG, 5)).draw(context, this.box());
+		Surface.shadow(5, 3).and(Surface.round(5, Theme.alpha(Theme.POPUP, 0xB4))).and(Surface.outline(Theme.BORDER_STRONG, 5)).draw(context, this.box());
 		int hovered = this.entryAt(mouseX, mouseY);
 		for (int i = 0; i < this.entries.size(); i++) {
 			Entry entry = this.entries.get(i);
@@ -99,7 +99,7 @@ public final class ContextMenu {
 			}
 
 			int color = entry.enabled() ? (i == hovered ? Theme.TEXT : Theme.TEXT_2) : Theme.TEXT_4;
-			context.drawString(font, KerfLibs.t(entry.label()), this.x + 8, ry + 3, Theme.alpha(color, Math.round(0xFF * Math.min(1.0F, 0.3F + t))), false);
+			context.drawString(font, KerfLibs.t(entry.label()), this.x + 6, ry + 2, Theme.alpha(color, Math.round(0xFF * Math.min(1.0F, 0.3F + t))), false);
 		}
 
 		context.pose().popMatrix();
