@@ -20,8 +20,16 @@ public final class Widgets {
 
 	/** Pole tekstowe: ciemne tło, ramka w kolorze akcentu, gdy jest aktywne, opcjonalna lupa. */
 	public static void field(GuiGraphics context, int x, int y, int w, int h, boolean focused, boolean searchIcon) {
-		Draw.roundExact(context, x, y, w, h, 4, Theme.INSET);
-		Draw.outlineExact(context, x, y, w, h, 4, focused ? Theme.ACCENT : Theme.BORDER);
+		if (Theme.slab) {
+			Draw.cut(context, x, y, w, h, 3, Draw.TL | Draw.BR, Theme.INSET);
+			if (focused) {
+				context.fill(x, y + h - 1, x + w - 3, y + h, Theme.ACCENT);
+			}
+		} else {
+			Draw.roundExact(context, x, y, w, h, 4, Theme.INSET);
+			Draw.outlineExact(context, x, y, w, h, 4, focused ? Theme.ACCENT : Theme.BORDER);
+		}
+
 		if (searchIcon) {
 			Draw.icon(context, Draw.Icon.SEARCH, x + 5, y + (h - 9) / 2, focused ? Theme.TEXT_2 : Theme.TEXT_4);
 		}
@@ -43,12 +51,27 @@ public final class Widgets {
 
 	/** Karta wiersza: zaokrąglona, jaśniejsza pod kursorem. */
 	public static void card(GuiGraphics context, int x, int y, int w, int h, boolean hover) {
+		if (Theme.slab) {
+			card(context, x, y, w, h, hover ? 1.0F : 0.0F);
+			return;
+		}
+
 		Draw.roundExact(context, x, y, w, h, 5, hover ? Theme.CARD_HOVER : Theme.CARD);
 		Draw.outlineExact(context, x, y, w, h, 5, hover ? Theme.BORDER_STRONG : Theme.BORDER);
 	}
 
 	/** Karta z płynnym hoverem (0..1, np. z Hovers): kolory przechodzą łagodnie zamiast przeskakiwać. */
 	public static void card(GuiGraphics context, int x, int y, int w, int h, float hover) {
+		if (Theme.slab) {
+			// A flat row: only a thin line under it, the background appears under the cursor.
+			context.fill(x, y + h + 1, x + w, y + h + 2, Theme.DIVIDER);
+			if (hover > 0.01F) {
+				Draw.cut(context, x, y, w, h, 4, Draw.TL | Draw.BR, Theme.alpha(Theme.SURFACE, Math.round((Theme.SURFACE >>> 24) * Math.min(1.0F, hover))));
+			}
+
+			return;
+		}
+
 		Draw.roundExact(context, x, y, w, h, 5, Theme.mix(Theme.CARD, Theme.CARD_HOVER, hover));
 		Draw.outlineExact(context, x, y, w, h, 5, Theme.mix(Theme.BORDER, Theme.BORDER_STRONG, hover));
 	}
@@ -58,7 +81,7 @@ public final class Widgets {
 		Draw.roundExact(context, x, y, w, 4, 2, Theme.SURFACE_3);
 		int filled = Math.round(w * Math.max(0.0F, Math.min(1.0F, fraction)));
 		Draw.roundExact(context, x, y, Math.max(4, filled), 4, 2, color);
-		Draw.roundExact(context, x + filled - 4, y - 2, 8, 8, 4, 0xFFF2F4F8);
+		Draw.roundExact(context, x + filled - 4, y - 2, 8, 8, 4, Theme.slab ? Theme.TEXT : 0xFFF2F4F8);
 	}
 
 	/** Okno (przez windowPainter). */
@@ -68,11 +91,25 @@ public final class Widgets {
 
 	/** Domyślne okno: miękki cień, mocno kryjące szkło motywu i mocniejsza ramka. */
 	public static void defaultWindow(GuiGraphics context, int x, int y, int w, int h) {
+		if (Theme.slab) {
+			if (Theme.depth) {
+				Draw.cut(context, x, y + 3, w, h, 10, Draw.TR | Draw.BL, 0x60000000);
+			}
+
+			Draw.cut(context, x, y, w, h, 10, Draw.TR | Draw.BL, Theme.PAGE);
+			return;
+		}
+
 		Draw.shadow(context, x, y, w, h, WINDOW_R, 4);
 		Draw.card(context, x, y, w, h, WINDOW_R, Theme.GLASS_STRONG, Theme.BORDER_STRONG);
 	}
 
 	public static void inset(GuiGraphics context, int x, int y, int w, int h) {
+		if (Theme.slab) {
+			Draw.cut(context, x, y, w, h, 4, Draw.TL | Draw.BR, Theme.INSET);
+			return;
+		}
+
 		Draw.round(context, x, y, w, h, 4, Theme.INSET);
 		Draw.outline(context, x, y, w, h, 4, Theme.BORDER);
 	}

@@ -23,7 +23,15 @@ public final class Anim {
 		this(initial, 14.0F);
 	}
 
+	/** Off: every value jumps straight to its target. */
+	public static boolean enabled = true;
+
 	public float to(float target) {
+		if (!enabled) {
+			this.set(target);
+			return target;
+		}
+
 		long now = System.nanoTime();
 		float dt = this.lastNanos == 0L ? 0.0F : (now - this.lastNanos) / 1.0E9F;
 		this.lastNanos = now;

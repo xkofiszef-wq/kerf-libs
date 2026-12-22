@@ -89,7 +89,7 @@ public final class ContextMenu {
 			context.pose().translate(-this.x, -this.y);
 		}
 
-		Surface.shadow(5, 3).and(Surface.round(5, Theme.alpha(Theme.POPUP, 0xB4))).and(Surface.outline(Theme.BORDER_STRONG, 5)).draw(context, this.box());
+		Surface.shadow(5, 3).and(Surface.round(5, Theme.alpha(Theme.POPUP, Theme.slab ? 0xE6 : 0xB4))).and(Surface.outline(Theme.BORDER_STRONG, 5)).draw(context, this.box());
 		int hovered = this.entryAt(mouseX, mouseY);
 		for (int i = 0; i < this.entries.size(); i++) {
 			Entry entry = this.entries.get(i);

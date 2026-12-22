@@ -55,6 +55,11 @@ public final class Animation {
 
 	/** Jak wyżej, z podanym czasem (testy). */
 	public float value(long nanos) {
+		if (!pl.kerf.libs.theme.Anim.enabled) {
+			this.progress = this.direction > 0 ? 1.0F : this.direction < 0 ? 0.0F : this.progress;
+			return this.easing.at(this.progress);
+		}
+
 		if (this.last != 0L && this.direction != 0) {
 			long step = Math.min(MAX_STEP_NANOS, Math.max(0L, nanos - this.last));
 			this.progress = Math.max(0.0F, Math.min(1.0F, this.progress + this.direction * step / 1.0E6F / this.durationMs));

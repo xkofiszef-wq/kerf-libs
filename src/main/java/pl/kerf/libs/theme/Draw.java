@@ -96,6 +96,120 @@ public final class Draw {
 		matrices.popMatrix();
 	}
 
+	// --- slab look: corners cut at 45 degrees ---
+
+	public static final int TL = 1;
+	public static final int TR = 2;
+	public static final int BR = 4;
+	public static final int BL = 8;
+
+	/** How many screen pixels one GUI pixel takes, for callers that draw in screen pixels (see {@link #cutPx}). */
+	public static int pixels() {
+		return screenScale();
+	}
+
+	/** Rectangle with the chosen corners cut at 45 degrees; {@code cut} in GUI pixels. */
+	public static void cut(GuiGraphics context, int x, int y, int w, int h, int cut, int corners, int color) {
+		int s = screenScale();
+		Matrix3x2fStack matrices = context.pose();
+		matrices.pushMatrix();
+		matrices.scale(1.0F / s, 1.0F / s);
+		cutPx(context, x * s, y * s, w * s, h * s, cut * s, corners, 0, color);
+		matrices.popMatrix();
+	}
+
+	/** The same in screen pixels (matrix already scaled down by {@link #pixels}); ring > 0 draws only a border this thick. */
+	public static void cutPx(GuiGraphics context, int x, int y, int w, int h, int cut, int corners, int ring, int color) {
+		if (w <= 0 || h <= 0) {
+			return;
+		}
+
+		int c = Math.min(cut, Math.min(w, h) / 2);
+		int tl = (corners & TL) != 0 ? c : 0;
+		int tr = (corners & TR) != 0 ? c : 0;
+		int br = (corners & BR) != 0 ? c : 0;
+		int bl = (corners & BL) != 0 ? c : 0;
+		if (ring == 0) {
+			context.fill(x + tl, y, x + w - tr, y + c, color);
+			context.fill(x, y + c, x + w, y + h - c, color);
+			context.fill(x + bl, y + h - c, x + w - br, y + h, color);
+		} else {
+			context.fill(x + tl, y, x + w - tr, y + ring, color);
+			context.fill(x + bl, y + h - ring, x + w - br, y + h, color);
+			context.fill(x, y + Math.max(tl, ring), x + ring, y + h - Math.max(bl, ring), color);
+			context.fill(x + w - ring, y + Math.max(tr, ring), x + w, y + h - Math.max(br, ring), color);
+		}
+
+		corner(context, x, y, tl, TL, ring, color);
+		corner(context, x + w - tr, y, tr, TR, ring, color);
+		corner(context, x + w - br, y + h - br, br, BR, ring, color);
+		corner(context, x, y + h - bl, bl, BL, ring, color);
+	}
+
+	/** Triangle that fills a size x size square except the named corner, in screen pixels. */
+	public static void corner(GuiGraphics context, int x, int y, int size, int corner, int ring, int color) {
+		if (size > 0) {
+			context.blit(pl.kerf.libs.render.Pipelines.GUI_TEXTURED, cutMask(size, corner, ring), x, y, 0.0F, 0.0F, size, size, size, size, color);
+		}
+	}
+
+	private static Identifier cutMask(int size, int corner, int ring) {
+		return CIRCLES.computeIfAbsent(1 << 30 | corner << 24 | size << 8 | ring, key -> {
+			Identifier id = Identifier.fromNamespaceAndPath(pl.kerf.libs.KerfLibs.MOD_ID, "cut_" + size + "_" + corner + "_" + ring);
+			NativeImage image = new NativeImage(size, size, true);
+			// The diagonal border is as thick as the straight one, so it covers ring * sqrt(2) pixels across.
+			int band = ring == 0 ? 2 * size : Math.max(1, Math.round(ring * 1.4142F));
+			for (int px = 0; px < size; px++) {
+				for (int py = 0; py < size; py++) {
+					int dx = corner == TR || corner == BR ? size - 1 - px : px;
+					int dy = corner == BL || corner == BR ? size - 1 - py : py;
+					int depth = dx + dy - (size - 1);
+					int alpha = depth < 0 || depth > band ? 0 : depth == 0 || depth == band ? 128 : 255;
+					image.setPixel(px, py, alpha << 24 | 0xFFFFFF);
+				}
+			}
+
+			pl.kerf.libs.render.Textures.register(id, () -> "Kerf Libs " + id, image);
+			return id;
+		});
+	}
+
+	/** Raised control of the slab look (button, chosen segment): cut corners, lit top edge and a dark bottom side. */
+	public static void raised(GuiGraphics context, int x, int y, int w, int h, int cut, int color) {
+		int s = screenScale();
+		Matrix3x2fStack matrices = context.pose();
+		matrices.pushMatrix();
+		matrices.scale(1.0F / s, 1.0F / s);
+		raisedPx(context, x * s, y * s, w * s, h * s, cut * s, s, color);
+		matrices.popMatrix();
+	}
+
+	private static void raisedPx(GuiGraphics context, int x, int y, int w, int h, int cut, int s, int color) {
+		cutPx(context, x, y, w, h, cut, TL | BR, 0, color);
+		if (Theme.depth) {
+			int lit = Math.max(1, Math.round(0.8F * s));
+			int side = Math.max(1, Math.round(1.8F * s));
+			context.fill(x + cut, y, x + w, y + lit, Theme.LIFT);
+			context.fill(x, y + h - side, x + w - cut, y + h, Theme.alpha(0xFF000000, Math.round(0x50 * (color >>> 24) / 255.0F)));
+		}
+	}
+
+	/** Starts drawing an element that sinks under the cursor: shrinks it around its center by up to 2 px per side. Close with {@link #endPress}. */
+	public static void beginPress(GuiGraphics context, int x, int y, int w, int h, float press) {
+		Matrix3x2fStack matrices = context.pose();
+		matrices.pushMatrix();
+		if (press > 0.0F) {
+			float scale = 1.0F - press * Math.min(0.12F, 4.0F / Math.max(w, h));
+			matrices.translate(x + w / 2.0F, y + h / 2.0F);
+			matrices.scale(scale, scale);
+			matrices.translate(-x - w / 2.0F, -y - h / 2.0F);
+		}
+	}
+
+	public static void endPress(GuiGraphics context) {
+		context.pose().popMatrix();
+	}
+
 	/** Obramowanie o grubości 1 px (kwadratowe rogi, jak {@link #round}). */
 	public static void outline(GuiGraphics context, int x, int y, int w, int h, int r, int color) {
 		outlineExact(context, x, y, w, h, r < 3 ? 0 : r, color);
@@ -132,6 +246,14 @@ public final class Draw {
 	 * {@code ring} > 0: sama ramka tej grubości.
 	 */
 	private static void shape(GuiGraphics context, int x, int y, int w, int h, int r, int ring, int color) {
+		if (Theme.slab) {
+			// A circle becomes a diamond, everything else gets two cut corners; tiny radii stay square.
+			int s = screenScale();
+			boolean dot = w == h && 2 * r >= w;
+			cutPx(context, x, y, w, h, dot ? r : r < 3 * s ? 0 : Math.min(r, 4 * s), dot ? TL | TR | BR | BL : TL | BR, ring, color);
+			return;
+		}
+
 		if (ring == 0) {
 			context.fill(x + r, y, x + w - r, y + h, color);
 			context.fill(x, y + r, x + r, y + h - r, color);
@@ -200,6 +322,17 @@ public final class Draw {
 	 * półprzezroczystego szkła od spodu.
 	 */
 	public static void shadow(GuiGraphics context, int x, int y, int w, int h, int r, int size) {
+		if (Theme.slab) {
+			// Hard side below and to the left plus a soft tail, as if the slab stood on the panel under it.
+			if (Theme.depth) {
+				for (int i = 1; i <= size; i++) {
+					cut(context, x - i, y + i, w, h, Math.min(Math.max(r, 0), 4), TL | BR, Theme.alpha(0xFF000000, Math.round(38.0F * (1.0F - (float) (i - 1) / size))));
+				}
+			}
+
+			return;
+		}
+
 		for (int i = 1; i <= size; i++) {
 			int alpha = Math.round(70.0F * (1.0F - (float) i / (size + 1)));
 			// Pierścienie cienia idą za kształtem okna: przy zaokrąglonym rośnie też ich promień.
@@ -221,6 +354,21 @@ public final class Draw {
 		int w = 20 * s;
 		int h = 10 * s;
 		int knob = 8 * s;
+		if (Theme.slab) {
+			t = Math.min(1.0F, Math.max(0.0F, t));
+			raisedPx(context, px, py, w, h, 3 * s, s, Theme.mix(Theme.CTL, Theme.ACCENT, t));
+			int side = 7 * s;
+			int inset = Math.round(1.5F * s);
+			int sx = px + inset + Math.round((w - side - 2 * inset) * t);
+			cutPx(context, sx, py + inset, side, side, 2 * s, TL | BR, 0, Theme.mix(Theme.TEXT_3, 0xFFFFFFFF, t));
+			if (Theme.depth) {
+				context.fill(sx, py + inset + side - Math.max(1, Math.round(1.6F * s)), sx + side - 2 * s, py + inset + side, 0x40000000);
+			}
+
+			matrices.popMatrix();
+			return;
+		}
+
 		shape(context, px, py, w, h, h / 2, 0, Theme.mix(0xFF1A1D26, Theme.alpha(Theme.ACCENT, 0xE6), t));
 		shape(context, px, py, w, h, h / 2, s, Theme.mix(Theme.BORDER_STRONG, Theme.ACCENT, t));
 		int kx = px + s + Math.round((w - knob - 2 * s) * Math.min(1.0F, Math.max(0.0F, t)));
@@ -380,8 +528,22 @@ public final class Draw {
 		}
 	}
 
+	/** Draws the small icons of buttons and fields; a mod can plug in its own icon set. */
+	@FunctionalInterface
+	public interface IconPainter {
+		void draw(GuiGraphics context, Icon icon, int x, int y, int color);
+	}
+
+	/** Replaces the built-in pixel icons when set. */
+	public static IconPainter iconPainter;
+
 	/** Ikona 9x9 w lewym górnym rogu (x, y). Kolejne piksele w rzędzie łączone w jedno wypełnienie. */
 	public static void icon(GuiGraphics context, Icon icon, int x, int y, int color) {
+		if (iconPainter != null) {
+			iconPainter.draw(context, icon, x, y, color);
+			return;
+		}
+
 		String[] mask = icon.mask;
 		for (int row = 0; row < mask.length; row++) {
 			String line = mask[row];

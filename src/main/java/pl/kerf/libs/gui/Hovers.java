@@ -41,6 +41,11 @@ public final class Hovers<K> {
 		return Math.max(0.0F, Math.min(1.0F, value));
 	}
 
+	/** Jumps to 1 at once (a click), then eases back; without it a fast click would be too short to see. */
+	public void pulse(K key) {
+		this.values.computeIfAbsent(key, k -> new Anim(0.0F, this.speed)).set(1.0F);
+	}
+
 	public void clear() {
 		this.values.clear();
 	}

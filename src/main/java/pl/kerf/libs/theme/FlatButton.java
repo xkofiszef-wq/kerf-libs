@@ -32,6 +32,7 @@ public final class FlatButton extends AbstractWidget {
 	private Draw.Icon icon;
 	private String tip;
 	private final Anim hover = new Anim(0.0F, 18.0F);
+	private final Anim press = new Anim(0.0F, 14.0F);
 
 	private FlatButton(int x, int y, int width, int height, Component message, PressAction action) {
 		super(x, y, width, height, message);
@@ -60,6 +61,7 @@ public final class FlatButton extends AbstractWidget {
 
 	@Override
 	public void onClick(MouseButtonEvent click, boolean doubled) {
+		this.press.set(1.0F);
 		this.action.onPress(this);
 	}
 
@@ -86,7 +88,13 @@ public final class FlatButton extends AbstractWidget {
 		// Styl z projektu w Figmie (komponent "Przycisk"): rogi 4 px, ciemny napis na głównym, jaśniejsza ramka po najechaniu.
 		int r = 4;
 		int textColor;
-		switch (this.style) {
+		Draw.beginPress(context, x, y, w, ht, this.press.to(0.0F));
+		if (Theme.slab && this.style != Style.GHOST) {
+			boolean primary = this.style == Style.PRIMARY && this.active;
+			int fill = primary ? Theme.mix(Theme.ACCENT, 0xFFFFFFFF, 0.15F * h) : this.active ? Theme.mix(Theme.CTL, Theme.CTL_2, h) : Theme.alpha(Theme.CTL, 0x70);
+			Draw.raised(context, x, y, w, ht, Math.min(4, ht / 4), fill);
+			textColor = primary ? Theme.ON_ACCENT : this.active ? Theme.TEXT : Theme.TEXT_4;
+		} else switch (this.style) {
 			case PRIMARY -> {
 				int fill = this.active ? Theme.mix(Theme.ACCENT, 0xFFA8A8F6, h) : Theme.SURFACE_3;
 				Draw.roundExact(context, x, y, w, ht, r, fill);
@@ -126,6 +134,7 @@ public final class FlatButton extends AbstractWidget {
 			Draw.text(context, font, shown, cx, cy, textColor);
 		}
 
+		Draw.endPress(context);
 		if (this.isHovered() && this.tip != null) {
 			Tip.offer(this.tip);
 		}

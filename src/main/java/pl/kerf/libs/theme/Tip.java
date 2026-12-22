@@ -56,8 +56,12 @@ public final class Tip {
 		int x = Math.min(mouseX + 10, sw - w - 4);
 		int y = Math.min(mouseY + 12, sh - h - 4);
 		context.nextStratum();
-		Draw.shadow(context, x, y, w, h, 3, 3);
-		Draw.round(context, x, y, w, h, 3, Theme.alpha(0xFF101216, Math.round(250 * alpha)));
+		// The shadow does not fade, so alone it looked like an empty box for the first frames.
+		if (alpha > 0.7F) {
+			Draw.shadow(context, x, y, w, h, 3, 3);
+		}
+
+		Draw.round(context, x, y, w, h, 3, Theme.alpha(Theme.slab ? Theme.POPUP : 0xFF101216, Math.round(250 * alpha)));
 		Draw.outline(context, x, y, w, h, 3, Theme.alpha(Theme.BORDER_STRONG, Math.round(255 * alpha)));
 		int ty = y + 5;
 		for (FormattedCharSequence line : lines) {

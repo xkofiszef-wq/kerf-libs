@@ -15,12 +15,26 @@ public final class Fields {
 	public static EditBox plain(Font font, String label, String hint, int maxLength) {
 		EditBox box = new EditBox(font, 0, 0, 10, 10, Component.literal(KerfLibs.t(label)));
 		box.setBordered(false);
+		box.setTextShadow(!Theme.slab);
+		if (Theme.slab) {
+			box.setTextColor(Theme.TEXT);
+			box.setTextColorUneditable(Theme.TEXT_4);
+		}
+
 		box.setMaxLength(maxLength);
 		if (hint != null) {
-			box.setHint(Component.literal(KerfLibs.t(hint)).withColor(Theme.TEXT_4 & 0xFFFFFF));
+			box.setHint(hint(KerfLibs.t(hint)));
 		}
 
 		return box;
+	}
+
+	/** Hint of a field in the TEXT_4 color; the game always gives hints a shadow, so the slab look (flat text) turns it off in the style. */
+	public static Component hint(String text) {
+		return Component.literal(text).withStyle(style -> {
+			style = style.withColor(Theme.TEXT_4 & 0xFFFFFF);
+			return Theme.slab ? style.withShadowColor(0) : style;
+		});
 	}
 
 	/**
